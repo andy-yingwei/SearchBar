@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">MySearchBar</string>
+    <string name="image_describe">搜索图标</string>
+    <string name="search_hint">请输入需要搜索的关键字</string>
+    <string name="search_success">搜索成功</string>
+</resources>

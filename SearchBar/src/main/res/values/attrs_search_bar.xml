@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 搜索框样式 -->
+    <attr name="searchBar_cornerRadius" format="dimension"/>
+    <attr name="searchBar_borderWidth" format="dimension"/>
+    <attr name="searchBar_borderColor" format="color|reference"/>
+    <attr name="searchBar_backgroundColor" format="color|reference"/>
+
+    <!-- Logo图片设置 -->
+    <attr name="logo_width" format="dimension"/>
+    <attr name="logo_height" format="dimension"/>
+    <attr name="logo_visibility" format="enum">
+        <enum name="visible" value="0"/>
+        <enum name="invisible" value="1"/>
+        <enum name="gone" value="2"/>
+    </attr>
+    <attr name="logo_marginStart" format="dimension"/>
+    <attr name="logo_marginTop" format="dimension"/>
+    <attr name="logo_marginEnd" format="dimension"/>
+    <attr name="logo_marginBottom" format="dimension"/>
+    <attr name="logo_color" format="color|reference"/>
+
+    <!-- EditText设置 -->
+    <attr name="edit_marginLeft" format="dimension"/>
+    <attr name="edit_marginRight" format="dimension"/>
+    <attr name="edit_hint" format="string|reference"/>
+    <attr name="edit_hintColor" format="color|reference"/>
+    <attr name="edit_textSize" format="dimension"/>
+    <attr name="edit_textColor" format="color|reference"/>
+    <attr name="edit_cursorColor" format="color|reference"/>
+    <attr name="edit_background" format="color|reference"/>
+
+    <!-- 搜索图片设置 -->
+    <attr name="search_width" format="dimension"/>
+    <attr name="search_height" format="dimension"/>
+    <attr name="search_visibility" format="enum">
+        <enum name="visible" value="0"/>
+        <enum name="invisible" value="1"/>
+        <enum name="gone" value="2"/>
+    </attr>
+    <attr name="search_marginStart" format="dimension"/>
+    <attr name="search_marginEnd" format="dimension"/>
+    <attr name="search_color" format="color|reference"/>
+
+    <!-- mainLayout的padding属性 -->
+    <attr name="mainLayout_padding" format="dimension"/>
+    <attr name="mainLayout_paddingLeft" format="dimension"/>
+    <attr name="mainLayout_paddingTop" format="dimension"/>
+    <attr name="mainLayout_paddingRight" format="dimension"/>
+    <attr name="mainLayout_paddingBottom" format="dimension"/>
+
+    <!-- 声明样式 -->
+    <declare-styleable name="SearchBar">
+        <!-- 搜索框样式 -->
+        <attr name="searchBar_cornerRadius"/>
+        <attr name="searchBar_borderWidth"/>
+        <attr name="searchBar_borderColor"/>
+        <attr name="searchBar_backgroundColor"/>
+
+        <!-- Logo图片设置 -->
+        <attr name="logo_width"/>
+        <attr name="logo_height"/>
+        <attr name="logo_visibility"/>
+        <attr name="logo_marginStart"/>
+        <attr name="logo_marginTop"/>
+        <attr name="logo_marginEnd"/>
+        <attr name="logo_marginBottom"/>
+        <attr name="logo_color"/>
+
+        <!-- EditText设置 -->
+        <attr name="edit_marginLeft"/>
+        <attr name="edit_marginRight"/>
+        <attr name="edit_hint"/>
+        <attr name="edit_hintColor"/>
+        <attr name="edit_textSize"/>
+        <attr name="edit_textColor"/>
+        <attr name="edit_cursorColor"/>
+        <attr name="edit_background"/>
+
+        <!-- 搜索图片设置 -->
+        <attr name="search_width"/>
+        <attr name="search_height"/>
+        <attr name="search_visibility"/>
+        <attr name="search_marginStart"/>
+        <attr name="search_marginEnd"/>
+        <attr name="search_color"/>
+
+        <!-- 添加mainLayout的padding属性 -->
+        <attr name="mainLayout_padding"/>
+        <attr name="mainLayout_paddingLeft"/>
+        <attr name="mainLayout_paddingTop"/>
+        <attr name="mainLayout_paddingRight"/>
+        <attr name="mainLayout_paddingBottom"/>
+    </declare-styleable>
+</resources>
