@@ -1,150 +1,144 @@
 package com.example.mysearchbar;
 
+import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
-import androidx.appcompat.app.AppCompatActivity;
+
 import com.example.searchbar.*;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
+/**
+ * SearchBar 测试 Activity。
+ *
+ * <p>覆盖以下功能：</p>
+ * <ul>
+ *     <li>搜索回调（键盘搜索、搜索图标点击、历史条目点击）</li>
+ *     <li>程序化设置 / 清空文本</li>
+ *     <li>显示 / 清空搜索历史</li>
+ *     <li>显示 / 隐藏软键盘</li>
+ *     <li>切换“搜索后清空输入框”开关</li>
+ *     <li>动态切换主题色（边框、光标、搜索图标、Logo、历史条目）</li>
+ *     <li>动态修改历史最大条数</li>
+ * </ul>
+ */
 public class MainActivity extends AppCompatActivity {
 
-    private SearchBar searchBar1, searchBar2, searchBar3;
-    private TextView tvSearchResult;
-    private Button btnTestMethods, btnClearAll;
+    private SearchBar searchBar;
+    private TextView tvLog;
+
+    /** “搜索后清空输入框”开关的当前状态 */
+    private boolean clearAfterSearch = false;
+
+    /** 主题切换循环计数 */
+    private int themeIndex = 0;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // 初始化View
-        initViews();
+        searchBar = findViewById(R.id.searchBar);
+        tvLog = findViewById(R.id.tvLog);
 
-        // 设置搜索监听器
-        setupSearchListeners();
-
-        // 设置按钮点击事件
-        setupButtonListeners();
-    }
-
-    private void initViews() {
-        searchBar1 = findViewById(R.id.searchBar1);
-        searchBar2 = findViewById(R.id.searchBar2);
-        searchBar3 = findViewById(R.id.searchBar3);
-        tvSearchResult = findViewById(R.id.tvSearchResult);
-        btnTestMethods = findViewById(R.id.btnTestMethods);
-        btnClearAll = findViewById(R.id.btnClearAll);
-    }
-
-    private void setupSearchListeners() {
-        // 为第一个SearchBar设置搜索监听
-        searchBar1.setOnSearchListener(new SearchBar.OnSearchListener() {
-            @Override
-            public void onSearch(String keyword) {
-                String result = "SearchBar1 搜索: " + keyword;
-                tvSearchResult.setText(result);
-                Toast.makeText(MainActivity.this, result, Toast.LENGTH_SHORT).show();
-            }
+        // 1. 搜索回调
+        searchBar.setOnSearchListener(keyword -> {
+            log("搜索回调：keyword=\"" + keyword + "\"");
+            // 真实业务在这里发起搜索请求
         });
 
-        // 为第二个SearchBar设置搜索监听
-        searchBar2.setOnSearchListener(new SearchBar.OnSearchListener() {
-            @Override
-            public void onSearch(String keyword) {
-                String result = "SearchBar2 搜索: " + keyword;
-                tvSearchResult.setText(result);
-                Toast.makeText(MainActivity.this, result, Toast.LENGTH_SHORT).show();
-            }
+        // 2. 程序化设置文本
+        Button btnSetText = findViewById(R.id.btnSetText);
+        btnSetText.setOnClickListener(v -> {
+            searchBar.setSearchText("蓝牙耳机");
+            log("已设置文本：蓝牙耳机");
         });
 
-        // 为第三个SearchBar设置搜索监听
-        searchBar3.setOnSearchListener(new SearchBar.OnSearchListener() {
-            @Override
-            public void onSearch(String keyword) {
-                String result = "SearchBar3 搜索: " + keyword;
-                tvSearchResult.setText(result);
-                Toast.makeText(MainActivity.this, result, Toast.LENGTH_SHORT).show();
-            }
+        // 3. 清空输入框
+        Button btnClearText = findViewById(R.id.btnClearText);
+        btnClearText.setOnClickListener(v -> {
+            searchBar.clearSearchText();
+            log("已清空输入框，当前 getSearchText()=\"" + searchBar.getSearchText() + "\"");
+        });
+
+        // 4. 显示历史弹窗
+        Button btnShowHistory = findViewById(R.id.btnShowHistory);
+        btnShowHistory.setOnClickListener(v -> {
+            searchBar.showHistory();
+            log("调用 showHistory()；若历史为空或输入框非空，不会弹出");
+        });
+
+        // 5. 清空搜索历史
+        Button btnClearHistory = findViewById(R.id.btnClearHistory);
+        btnClearHistory.setOnClickListener(v -> {
+            searchBar.clearHistory();
+            log("已清空搜索历史");
+        });
+
+        // 6. 显示键盘
+        Button btnShowKeyboard = findViewById(R.id.btnShowKeyboard);
+        btnShowKeyboard.setOnClickListener(v -> {
+            searchBar.showKeyboard();
+            log("调用 showKeyboard()");
+        });
+
+        // 7. 隐藏键盘
+        Button btnHideKeyboard = findViewById(R.id.btnHideKeyboard);
+        btnHideKeyboard.setOnClickListener(v -> {
+            searchBar.hideKeyboard();
+            log("调用 hideKeyboard()");
+        });
+
+        // 8. 切换“搜索后清空输入框”
+        Button btnToggleClear = findViewById(R.id.btnToggleClearAfterSearch);
+        btnToggleClear.setOnClickListener(v -> {
+            clearAfterSearch = !clearAfterSearch;
+            searchBar.setClearTextAfterSearch(clearAfterSearch);
+            btnToggleClear.setText("切换：搜索后清空输入框（当前："
+                    + (clearAfterSearch ? "开" : "关") + "）");
+            log("clearTextAfterSearch=" + clearAfterSearch);
+        });
+
+        // 9. 主题切换：蓝 / 绿 / 红
+        Button btnBlue = findViewById(R.id.btnThemeBlue);
+        Button btnGreen = findViewById(R.id.btnThemeGreen);
+        Button btnRed = findViewById(R.id.btnThemeRed);
+
+        btnBlue.setOnClickListener(v -> applyTheme("蓝色", "#1976D2"));
+        btnGreen.setOnClickListener(v -> applyTheme("绿色", "#388E3C"));
+        btnRed.setOnClickListener(v -> applyTheme("红色", "#D32F2F"));
+
+        // 10. 动态修改历史最大条数
+        Button btnMaxCount = findViewById(R.id.btnToggleHistory);
+        btnMaxCount.setOnClickListener(v -> {
+            searchBar.setHistoryMaxCount(5);
+            log("已设置 historyMaxCount=5（下次 add 时按新上限裁剪）");
         });
     }
 
-    private void setupButtonListeners() {
-        // 测试公共方法的按钮
-        btnTestMethods.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                testPublicMethods();
-            }
-        });
+    /**
+     * 应用一套主题色：边框、光标、搜索图标、Logo、历史条目文字同步换色。
+     *
+     * @param name 主题名称，仅用于日志
+     * @param hex  颜色十六进制字符串
+     */
+    private void applyTheme(String name, String hex) {
+        int color = Color.parseColor(hex);
 
-        // 清空所有SearchBar的按钮
-        btnClearAll.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                searchBar1.clearSearchText();
-                searchBar2.clearSearchText();
-                searchBar3.clearSearchText();
-                tvSearchResult.setText("已清空所有搜索框");
-                Toast.makeText(MainActivity.this, "已清空所有搜索框", Toast.LENGTH_SHORT).show();
-            }
-        });
+        searchBar.setBorderColor(color);
+        searchBar.setCursorColor(color);
+        searchBar.setSearchIconColor(color);
+        searchBar.setLogoColor(color);
+        searchBar.setHistoryItemTextColor(color);
+
+        log("已切换主题：" + name + " " + hex);
     }
 
-    private void testPublicMethods() {
-        // 1. 测试边框和背景相关方法
-        searchBar1.setBorderColor(0xFFFF5722); // 设置橙色边框
-        searchBar1.setBorderWidth(3f); // 设置边框宽度为3sp
-        searchBar1.setSearchBarBackgroundColor(0xFFF0F0F0);
-
-        // 2. 测试圆角
-        searchBar1.setCornerRadius(12f); // 设置为12sp圆角
-
-        // 3. 测试Logo相关方法
-        searchBar1.setLogoColor(0xFF2196F3); // 设置Logo颜色为蓝色
-        searchBar1.setLogoSize(28f, 28f); // 设置Logo尺寸
-        searchBar1.setLogoVisibility(View.VISIBLE);
-        searchBar1.setLogoMargin(8f, 8f, 8f, 8f);
-
-        // 4. 测试EditText相关方法
-        searchBar1.setHint("动态设置的提示文字...");
-        searchBar1.setHintColor(0xFF757575);
-        searchBar1.setEditTextColor(0xFF212121);
-        searchBar1.setEditTextSize(18f);
-        searchBar1.setEditMarginHorizontal(12f, 12f);
-
-        // 5. 测试搜索图标相关方法
-        searchBar1.setSearchIconColor(0xFF4CAF50); // 设置搜索图标为绿色
-        searchBar1.setSearchIconSize(32f, 32f);
-        searchBar1.setSearchIconMarginHorizontal(8f, 8f);
-
-        // 6. 测试文本操作方法
-        searchBar1.setSearchText("测试文本");
-        String currentText = searchBar1.getSearchText();
-        Toast.makeText(this, "当前文本: " + currentText, Toast.LENGTH_SHORT).show();
-
-        // 7. 测试显示/隐藏搜索图标
-        searchBar1.showSearchIcon();
-
-        // 8. 测试键盘控制
-        searchBar1.showKeyboard(); // 显示键盘
-
-        // 动态修改第二个SearchBar
-        searchBar2.setBorderColorResource(android.R.color.holo_red_dark);
-        searchBar2.setCornerRadius(20f);
-
-        // 动态修改第三个SearchBar
-        searchBar3.setSearchBarBackgroundColorResource(android.R.color.holo_blue_light);
-
-        Toast.makeText(this, "已测试所有公共方法", Toast.LENGTH_LONG).show();
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        // 在Activity暂停时隐藏键盘
-        searchBar1.hideKeyboard();
-        searchBar2.hideKeyboard();
-        searchBar3.hideKeyboard();
+    /** 更新日志并同步打印到 Logcat，方便观察回调顺序 */
+    private void log(String message) {
+        tvLog.setText(message);
+        android.util.Log.d("SearchBarTest", message);
     }
 }

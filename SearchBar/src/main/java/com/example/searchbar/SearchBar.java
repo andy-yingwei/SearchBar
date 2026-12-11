@@ -1,1105 +1,903 @@
 package com.example.searchbar;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 自定义搜索栏控件
- * ============================================
- * 使用说明：
- * ============================================
+ * 可配置搜索栏，带搜索历史弹窗。
  *
- * 【XML布局中使用】
- * 1. 在布局文件中添加SearchBar：
- *    <com.example.searchbar.SearchBar
- *        android:id="@+id/searchBar"
- *        android:layout_width="match_parent"
- *        android:layout_height="wrap_content"
- *        app:mainLayout_padding="8sp"
- *        app:searchBar_cornerRadius="8sp"
- *        app:searchBar_borderWidth="1sp"
- *        app:searchBar_borderColor="@color/blue"
- *        app:edit_hint="请输入关键词..."
- *        app:search_visibility="visible" />
+ * <p>搜索图标可见性支持四种模式（{@code sb_search_visibility}）：</p>
+ * <ul>
+ *     <li>{@code visible}：始终显示；</li>
+ *     <li>{@code invisible}：始终占位隐藏；</li>
+ *     <li>{@code gone}：始终不占位隐藏；</li>
+ *     <li>{@code auto}（默认）：输入为空隐藏，输入非空显示，占位不跳动。</li>
+ * </ul>
  *
- * 2. 支持的XML属性：
- *    - 边框样式：searchBar_cornerRadius, searchBar_borderWidth, searchBar_borderColor
- *    - 背景颜色：searchBar_backgroundColor
- *    - Logo设置：logo_width, logo_height, logo_visibility, logo_color
- *    - Logo边距：logo_marginStart/Top/End/Bottom
- *    - 输入框设置：edit_marginLeft/Right, edit_hint, edit_hintColor, edit_textSize
- *    - 输入框文本：edit_textColor, edit_cursorColor, edit_background
- *    - 搜索图标：search_width, search_height, search_visibility, search_color
- *    - 搜索图标边距：search_marginStart/End
- *    - 主布局内边距：mainLayout_padding, mainLayout_paddingLeft/Top/Right/Bottom
+ * <p>其余要点：</p>
+ * <ul>
+ *     <li>尺寸单位统一为 dp，只有文字大小用 sp；</li>
+ *     <li>光标颜色 API 29+ 使用官方 setTextCursorDrawable，低于 29 反射 mCursorDrawableRes；</li>
+ *     <li>历史弹窗使用 PopupWindow，锚定在搜索框下方，宽度与搜索框一致；</li>
+ *     <li>搜索历史默认不自动清空输入框，提供 {@link #setClearTextAfterSearch(boolean)} 开关。</li>
+ * </ul>
  *
- * 【代码中使用】
- * 1. 获取实例并设置搜索监听：
- *    SearchBar searchBar = findViewById(R.id.searchBar);
- *    searchBar.setOnSearchListener(new SearchBar.OnSearchListener() {
- *        @Override
- *        public void onSearch(String keyword) {
- *            // 处理搜索逻辑
- *        }
- *    });
+ * ============================================================
+ * 外观配置对照表（XML 属性 → 作用）
+ * ============================================================
  *
- * 2. 动态修改样式：
- *    // 设置边框
- *    searchBar.setBorderWidth(2f);
- *    searchBar.setBorderColor(Color.BLUE);
+ * 一、搜索框整体
+ *   sb_cornerRadius                圆角半径（dp）
+ *   sb_borderWidth                 边框宽度（dp）
+ *   sb_borderColor                 边框颜色
+ *   sb_backgroundColor             背景色
+ *   sb_elevation                   阴影高度（dp）
  *
- *    // 设置内边距
- *    searchBar.setMainLayoutPadding(8f);
+ * 二、Logo 图标
+ *   sb_logo_width                  Logo 宽度（dp）
+ *   sb_logo_height                 Logo 高度（dp）
+ *   sb_logo_visibility             Logo 可见性（visible / invisible / gone）
+ *   sb_logo_marginStart            Logo 左外边距（dp）
+ *   sb_logo_marginTop              Logo 上外边距（dp）
+ *   sb_logo_marginEnd              Logo 右外边距（dp）
+ *   sb_logo_marginBottom           Logo 下外边距（dp）
+ *   sb_logo_color                  Logo 着色（SRC_IN）
  *
- *    // 设置提示文字
- *    searchBar.setHint("搜索内容...");
+ * 三、输入框
+ *   sb_edit_marginStart            输入框左外边距（dp）
+ *   sb_edit_marginEnd              输入框右外边距（dp）
+ *   sb_edit_hint                   提示文字
+ *   sb_edit_hintColor              提示文字颜色
+ *   sb_edit_textSize               输入文字大小（sp）
+ *   sb_edit_textColor              输入文字颜色
+ *   sb_edit_cursorColor            光标颜色（API 29+ 动态生效；<29 固定在 sb_cursor 中）
  *
- * 3. 获取搜索文本：
- *    String keyword = searchBar.getSearchText();
+ * 四、搜索图标（确认按钮）
+ *   sb_search_width                图标宽度（dp）
+ *   sb_search_height               图标高度（dp）
+ *   sb_search_visibility           图标可见性（visible / invisible / gone / auto）
+ *   sb_search_autoHide             兼容属性，推荐直接用 auto
+ *   sb_search_marginStart          图标左外边距（dp）
+ *   sb_search_marginEnd            图标右外边距（dp）
+ *   sb_search_color                图标着色（SRC_IN）
  *
- * 【主要功能】
- * 1. 可自定义样式的搜索框
- * 2. 支持Logo图标显示
- * 3. 实时搜索建议图标显示/隐藏
- * 4. 键盘搜索键支持
- * 5. 点击搜索图标触发搜索
- * 6. 软键盘自动管理
- * 7. 多种样式属性配置
+ * 五、搜索框内边距
+ *   sb_padding                     统一内边距（dp），设置后覆盖四边单独值
+ *   sb_paddingLeft                 左内边距（dp）
+ *   sb_paddingTop                  上内边距（dp）
+ *   sb_paddingRight                右内边距（dp）
+ *   sb_paddingBottom               下内边距（dp）
  *
- * 【注意事项】
- * 1. 尺寸单位：所有公共方法参数使用sp为单位
- * 2. 颜色支持：支持颜色值和资源ID两种方式
- * 3. 资源文件：需要确保res/values/attrs.xml中定义了对应属性
- * 4. 布局文件：需要layout_search_bar.xml布局文件
- * 5. 图标资源：需要ic_search_logo和ic_search图标资源
+ * 六、搜索历史弹窗
+ *   sb_history_enabled             是否启用搜索历史（boolean）
+ *   sb_history_maxCount            最多保留历史条数（integer）
+ *   sb_history_popupBackgroundColor 弹窗背景色
+ *   sb_history_popupCornerRadius   弹窗圆角（dp）
+ *   sb_history_popupElevation      弹窗阴影（dp）
+ *   sb_history_popupPadding        弹窗内边距（dp）
+ *   sb_history_itemTextSize        历史条目文字大小（sp）
+ *   sb_history_itemTextColor       历史条目文字颜色
+ *   sb_history_dividerColor        分割线颜色
+ *   sb_history_dividerHeight       分割线高度（dp）
+ *   sb_history_clearTextColor      “清除搜索历史”文字颜色
+ *   sb_history_clearTextSize       “清除搜索历史”文字大小（sp）
+ *
+ * ============================================================
  */
 public class SearchBar extends LinearLayout {
 
-    // ============ 视图组件 ============
-    /** 主布局容器 */
-    private LinearLayout mainLayout;
-    /** Logo图标视图 */
-    private ImageView logoImage;
-    /** 输入框视图 */
-    private EditText editText;
-    /** 搜索图标视图 */
-    private ImageView searchImage;
-
-    // ============ 默认值常量 ============
-
-    // 搜索框默认样式
-    /** 默认圆角半径（单位：sp） */
-    private static final int DEFAULT_CORNER_RADIUS = 5;
-    /** 默认边框宽度（单位：sp） */
-    private static final int DEFAULT_BORDER_WIDTH = 2;
-    /** 默认边框颜色 */
-    private static final int DEFAULT_BORDER_COLOR = Color.BLUE;
-    /** 默认背景颜色 */
-    private static final int DEFAULT_BACKGROUND_COLOR = Color.WHITE;
-    /** 默认内边距（单位：sp） */
-    private static final int DEFAULT_PADDING = 4;
-
-    // Logo默认设置
-    /** 默认Logo尺寸（单位：sp） */
-    private static final int DEFAULT_LOGO_SIZE = 20;
-    /** 默认Logo边距（单位：sp） */
-    private static final int DEFAULT_LOGO_MARGIN = 5;
-    /** 默认Logo颜色 */
-    private static final int DEFAULT_LOGO_COLOR = Color.RED;
-
-    // 输入框默认设置
-    /** 默认输入框水平边距（单位：sp） */
-    private static final int DEFAULT_EDIT_MARGIN_HORIZONTAL = 10;
-    /** 默认提示文字 */
-    private static final String DEFAULT_HINT = "请输入需要搜索的关键字";
-    /** 默认提示文字颜色 */
-    private static final int DEFAULT_HINT_COLOR = Color.GRAY;
-    /** 默认文字大小（单位：sp） */
-    private static final int DEFAULT_TEXT_SIZE = 14;
-    /** 默认文字颜色 */
-    private static final int DEFAULT_TEXT_COLOR = Color.BLACK;
-    /** 默认光标颜色 */
-    private static final int DEFAULT_CURSOR_COLOR = Color.BLACK;
-
-    // 搜索图标默认设置
-    /** 默认搜索图标尺寸（单位：sp） */
-    private static final int DEFAULT_SEARCH_SIZE = 25;
-    /** 默认搜索图标水平边距（单位：sp） */
-    private static final int DEFAULT_SEARCH_MARGIN_HORIZONTAL = 5;
-    /** 默认搜索图标颜色 */
-    private static final int DEFAULT_SEARCH_COLOR = Color.BLUE;
-
-    // ============ 属性变量 ============
-
-    /** 圆角半径（像素） */
-    private float cornerRadius;
-    /** 边框宽度（像素） */
-    private float borderWidth;
-    /** 边框颜色 */
-    private int borderColor;
-    /** 背景颜色 */
-    private int backgroundColor;
-    /** 主布局左内边距（像素） */
-    private float mainLayoutPaddingLeft;
-    /** 主布局上内边距（像素） */
-    private float mainLayoutPaddingTop;
-    /** 主布局右内边距（像素） */
-    private float mainLayoutPaddingRight;
-    /** 主布局下内边距（像素） */
-    private float mainLayoutPaddingBottom;
-
-    // Logo属性
-    /** Logo宽度（像素） */
-    private float logoWidth;
-    /** Logo高度（像素） */
-    private float logoHeight;
-    /** Logo可见性（0:visible, 1:invisible, 2:gone） */
-    private int logoVisibility;
-    /** Logo左外边距（像素） */
-    private float logoMarginStart;
-    /** Logo上外边距（像素） */
-    private float logoMarginTop;
-    /** Logo右外边距（像素） */
-    private float logoMarginEnd;
-    /** Logo下外边距（像素） */
-    private float logoMarginBottom;
-    /** Logo颜色滤镜 */
-    private int logoColor;
-
-    // 输入框属性
-    /** 输入框左外边距（像素） */
-    private float editMarginLeft;
-    /** 输入框右外边距（像素） */
-    private float editMarginRight;
-    /** 提示文字 */
-    private String hint;
-    /** 提示文字颜色 */
-    private int hintColor;
-    /** 输入文字大小（像素） */
-    private float editTextSize;
-    /** 输入文字颜色 */
-    private int editTextColor;
-    /** 光标颜色 */
-    private int editCursorColor;
-    /** 输入框背景色 */
-    private int editBackgroundColor;
-
-    // 搜索图标属性
-    /** 搜索图标宽度（像素） */
-    private float searchWidth;
-    /** 搜索图标高度（像素） */
-    private float searchHeight;
-    /** 搜索图标可见性（0:visible, 1:invisible, 2:gone） */
-    private int searchVisibility;
-    /** 搜索图标左外边距（像素） */
-    private float searchMarginStart;
-    /** 搜索图标右外边距（像素） */
-    private float searchMarginEnd;
-    /** 搜索图标颜色滤镜 */
-    private int searchColor;
-
-    /** 搜索事件监听器 */
-    private OnSearchListener onSearchListener;
-
     /**
-     * 搜索事件监听器接口
-     * 当用户触发搜索时调用
+     * 搜索图标“自动”可见性：输入为空隐藏，输入非空显示。
+     * 注意：不能直接传给 View.setVisibility()，必须经 updateSearchIconVisibility() 转换。
      */
+    public static final int VISIBILITY_AUTO = 3;
+
+    // ============================================================
+    // 回调接口
+    // ============================================================
+
+    /** 搜索触发回调 */
     public interface OnSearchListener {
         /**
-         * 搜索事件回调
-         * @param keyword 搜索关键词
+         * 用户触发搜索时回调
+         *
+         * @param keyword 已 trim 的关键词，非空
          */
         void onSearch(String keyword);
     }
 
-    // ============ 构造方法 ============
+    // ============================================================
+    // 视图组件
+    // ============================================================
 
+    /** 搜索框容器（圆角背景、边框、阴影都加在这一层） */
+    private LinearLayout container;
+    /** 左侧 Logo 图标 */
+    private ImageView logoImage;
+    /** 输入框 */
+    private EditText editText;
+    /** 右侧搜索图标（确认按钮） */
+    private ImageView searchIcon;
+
+    // ============================================================
+    // 搜索框整体外观（内部统一存 px）
+    // ============================================================
+
+    private float cornerRadius;
+    private float borderWidth;
+    private int borderColor;
+    private int backgroundColor;
+    private float elevation;
+
+    // ============================================================
+    // Logo 图标属性（px）
+    // ============================================================
+
+    private float logoWidth;
+    private float logoHeight;
+    private int logoVisibility;
+    private float logoMarginStart;
+    private float logoMarginTop;
+    private float logoMarginEnd;
+    private float logoMarginBottom;
+    private int logoColor;
+
+    // ============================================================
+    // 输入框属性
+    // ============================================================
+
+    private float editMarginStart;
+    private float editMarginEnd;
+    private String hint;
+    private int hintColor;
+    private float editTextSize;
+    private int editTextColor;
+    private int editCursorColor;
+
+    // ============================================================
+    // 搜索图标属性
+    // ============================================================
+
+    private float searchWidth;
+    private float searchHeight;
     /**
-     * 默认构造方法
-     * @param context 上下文
+     * 搜索图标可见性配置。
+     * 取值：View.VISIBLE / View.INVISIBLE / View.GONE / {@link #VISIBILITY_AUTO}。
+     * 这是“配置值”，不是“当前运行时可见性”。
      */
+    private int searchVisibility;
+    /** 兼容字段：true 时等效于 VISIBILITY_AUTO（GONE 除外） */
+    private boolean searchAutoHide;
+    private float searchMarginStart;
+    private float searchMarginEnd;
+    private int searchColor;
+
+    // ============================================================
+    // 搜索框内边距（px）
+    // ============================================================
+
+    private float paddingLeft;
+    private float paddingTop;
+    private float paddingRight;
+    private float paddingBottom;
+
+    // ============================================================
+    // 搜索历史弹窗配置
+    // ============================================================
+
+    private boolean historyEnabled;
+    private int historyMaxCount;
+    private int historyPopupBgColor;
+    private float historyPopupCornerRadius;
+    private float historyPopupElevation;
+    private float historyPopupPadding;
+    private float historyItemTextSize;
+    private int historyItemTextColor;
+    private int historyDividerColor;
+    private float historyDividerHeight;
+    private int historyClearTextColor;
+    private float historyClearTextSize;
+
+    // ============================================================
+    // 运行时状态
+    // ============================================================
+
+    private boolean clearTextAfterSearch = false;
+    private OnSearchListener onSearchListener;
+    private SearchHistoryManager historyManager;
+    private PopupWindow historyPopup;
+    private ListView historyList;
+    private View historyRoot;
+    private View historyDivider;
+    private TextView historyClear;
+    private final List<String> historyItems = new ArrayList<>();
+    private ArrayAdapter<String> historyAdapter;
+
+    /** 代码回填文本时置 true，避免触发 TextWatcher 的弹窗逻辑 */
+    private boolean isSettingText = false;
+
+    // ============================================================
+    // 构造
+    // ============================================================
+
     public SearchBar(Context context) {
         this(context, null);
     }
 
-    /**
-     * 带属性集的构造方法
-     * @param context 上下文
-     * @param attrs 属性集
-     */
     public SearchBar(Context context, @Nullable AttributeSet attrs) {
         this(context, attrs, 0);
     }
 
-    /**
-     * 完整构造方法
-     * @param context 上下文
-     * @param attrs 属性集
-     * @param defStyleAttr 默认样式属性
-     */
     public SearchBar(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         init(context, attrs);
     }
 
-    /**
-     * 初始化方法
-     * @param context 上下文
-     * @param attrs 属性集
-     */
+    // ============================================================
+    // 初始化
+    // ============================================================
+
     private void init(Context context, AttributeSet attrs) {
-        // 加载布局
+        setOrientation(VERTICAL);
         LayoutInflater.from(context).inflate(R.layout.layout_search_bar, this, true);
 
-        // 初始化视图
-        mainLayout = findViewById(R.id.mainLayout);
-        logoImage = findViewById(R.id.logoImage);
-        editText = findViewById(R.id.editText);
-        searchImage = findViewById(R.id.searchImage);
+        container = findViewById(R.id.sb_container);
+        logoImage = findViewById(R.id.sb_logo);
+        editText = findViewById(R.id.sb_edit);
+        searchIcon = findViewById(R.id.sb_search_icon);
 
-        // 设置默认值
-        setDefaultValues();
-
-        // 解析自定义属性
+        loadDefaults();
         if (attrs != null) {
-            TypedArray typedArray = context.obtainStyledAttributes(attrs, R.styleable.SearchBar);
-
-            // 搜索框样式
-            cornerRadius = typedArray.getDimension(R.styleable.SearchBar_searchBar_cornerRadius,
-                    spToPx(DEFAULT_CORNER_RADIUS));
-            borderWidth = typedArray.getDimension(R.styleable.SearchBar_searchBar_borderWidth,
-                    spToPx(DEFAULT_BORDER_WIDTH));
-            borderColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_searchBar_borderColor,
-                    DEFAULT_BORDER_COLOR);
-            backgroundColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_searchBar_backgroundColor,
-                    DEFAULT_BACKGROUND_COLOR);
-
-            // 解析mainLayout padding属性
-            if (typedArray.hasValue(R.styleable.SearchBar_mainLayout_padding)) {
-                // 如果设置了统一的padding
-                float padding = typedArray.getDimension(R.styleable.SearchBar_mainLayout_padding,
-                        spToPx(DEFAULT_PADDING));
-                mainLayoutPaddingLeft = padding;
-                mainLayoutPaddingTop = padding;
-                mainLayoutPaddingRight = padding;
-                mainLayoutPaddingBottom = padding;
-            } else {
-                // 分别解析各个边的padding
-                mainLayoutPaddingLeft = typedArray.getDimension(R.styleable.SearchBar_mainLayout_paddingLeft,
-                        spToPx(DEFAULT_PADDING));
-                mainLayoutPaddingTop = typedArray.getDimension(R.styleable.SearchBar_mainLayout_paddingTop,
-                        spToPx(DEFAULT_PADDING));
-                mainLayoutPaddingRight = typedArray.getDimension(R.styleable.SearchBar_mainLayout_paddingRight,
-                        spToPx(DEFAULT_PADDING));
-                mainLayoutPaddingBottom = typedArray.getDimension(R.styleable.SearchBar_mainLayout_paddingBottom,
-                        spToPx(DEFAULT_PADDING));
-            }
-
-            // Logo图片设置
-            logoWidth = typedArray.getDimension(R.styleable.SearchBar_logo_width,
-                    spToPx(DEFAULT_LOGO_SIZE));
-            logoHeight = typedArray.getDimension(R.styleable.SearchBar_logo_height,
-                    spToPx(DEFAULT_LOGO_SIZE));
-            logoVisibility = typedArray.getInt(R.styleable.SearchBar_logo_visibility, 2); // 默认gone
-            logoMarginStart = typedArray.getDimension(R.styleable.SearchBar_logo_marginStart,
-                    spToPx(DEFAULT_LOGO_MARGIN));
-            logoMarginTop = typedArray.getDimension(R.styleable.SearchBar_logo_marginTop,
-                    spToPx(DEFAULT_LOGO_MARGIN));
-            logoMarginEnd = typedArray.getDimension(R.styleable.SearchBar_logo_marginEnd,
-                    spToPx(DEFAULT_LOGO_MARGIN));
-            logoMarginBottom = typedArray.getDimension(R.styleable.SearchBar_logo_marginBottom,
-                    spToPx(DEFAULT_LOGO_MARGIN));
-            logoColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_logo_color,
-                    DEFAULT_LOGO_COLOR);
-
-            // EditText设置
-            editMarginLeft = typedArray.getDimension(R.styleable.SearchBar_edit_marginLeft,
-                    spToPx(DEFAULT_EDIT_MARGIN_HORIZONTAL));
-            editMarginRight = typedArray.getDimension(R.styleable.SearchBar_edit_marginRight,
-                    spToPx(DEFAULT_EDIT_MARGIN_HORIZONTAL));
-            hint = typedArray.getString(R.styleable.SearchBar_edit_hint);
-            if (hint == null) {
-                hint = DEFAULT_HINT;
-            }
-            hintColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_edit_hintColor,
-                    DEFAULT_HINT_COLOR);
-            editTextSize = typedArray.getDimension(R.styleable.SearchBar_edit_textSize,
-                    spToPx(DEFAULT_TEXT_SIZE));
-            editTextColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_edit_textColor,
-                    DEFAULT_TEXT_COLOR);
-            editCursorColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_edit_cursorColor,
-                    DEFAULT_CURSOR_COLOR);
-            editBackgroundColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_edit_background,
-                    Color.TRANSPARENT);
-
-            // 搜索图片设置
-            searchWidth = typedArray.getDimension(R.styleable.SearchBar_search_width,
-                    spToPx(DEFAULT_SEARCH_SIZE));
-            searchHeight = typedArray.getDimension(R.styleable.SearchBar_search_height,
-                    spToPx(DEFAULT_SEARCH_SIZE));
-            searchVisibility = typedArray.getInt(R.styleable.SearchBar_search_visibility, 1); // 默认invisible
-            searchMarginStart = typedArray.getDimension(R.styleable.SearchBar_search_marginStart,
-                    spToPx(DEFAULT_SEARCH_MARGIN_HORIZONTAL));
-            searchMarginEnd = typedArray.getDimension(R.styleable.SearchBar_search_marginEnd,
-                    spToPx(DEFAULT_SEARCH_MARGIN_HORIZONTAL));
-            searchColor = getColorFromTypedArray(typedArray, R.styleable.SearchBar_search_color,
-                    DEFAULT_SEARCH_COLOR);
-
-            typedArray.recycle();
+            parseAttrs(context, attrs);
         }
 
-        // 应用样式
-        applyStyles();
-
-        // 设置监听器
+        applySearchBarStyle();
+        applyEditTextStyle();
+        applyIconStyle();
         setupListeners();
+        initHistory();
     }
 
-    /**
-     * 设置默认属性值
-     */
-    private void setDefaultValues() {
-        cornerRadius = spToPx(DEFAULT_CORNER_RADIUS);
-        borderWidth = spToPx(DEFAULT_BORDER_WIDTH);
-        borderColor = DEFAULT_BORDER_COLOR;
-        backgroundColor = DEFAULT_BACKGROUND_COLOR;
+    private void loadDefaults() {
+        // 搜索框整体
+        cornerRadius = dp(8);
+        borderWidth = dp(1);
+        borderColor = Color.parseColor("#E0E0E0");
+        backgroundColor = Color.WHITE;
+        elevation = dp(2);
 
-        // 设置默认内边距
-        float defaultPadding = spToPx(DEFAULT_PADDING);
-        mainLayoutPaddingLeft = defaultPadding;
-        mainLayoutPaddingTop = defaultPadding;
-        mainLayoutPaddingRight = defaultPadding;
-        mainLayoutPaddingBottom = defaultPadding;
+        // Logo
+        logoWidth = dp(20);
+        logoHeight = dp(20);
+        logoVisibility = View.GONE;
+        logoMarginStart = dp(12);
+        logoMarginTop = 0;
+        logoMarginEnd = dp(4);
+        logoMarginBottom = 0;
+        logoColor = Color.parseColor("#666666");
 
-        logoWidth = spToPx(DEFAULT_LOGO_SIZE);
-        logoHeight = spToPx(DEFAULT_LOGO_SIZE);
-        logoVisibility = 2; // gone
-        logoMarginStart = spToPx(DEFAULT_LOGO_MARGIN);
-        logoMarginTop = spToPx(DEFAULT_LOGO_MARGIN);
-        logoMarginEnd = spToPx(DEFAULT_LOGO_MARGIN);
-        logoMarginBottom = spToPx(DEFAULT_LOGO_MARGIN);
-        logoColor = DEFAULT_LOGO_COLOR;
+        // 输入框
+        editMarginStart = dp(4);
+        editMarginEnd = dp(4);
+        hint = "请输入搜索内容";
+        hintColor = Color.parseColor("#999999");
+        editTextSize = sp(14);
+        editTextColor = Color.parseColor("#333333");
+        editCursorColor = Color.parseColor("#1976D2");
 
-        editMarginLeft = spToPx(DEFAULT_EDIT_MARGIN_HORIZONTAL);
-        editMarginRight = spToPx(DEFAULT_EDIT_MARGIN_HORIZONTAL);
-        hint = DEFAULT_HINT;
-        hintColor = DEFAULT_HINT_COLOR;
-        editTextSize = spToPx(DEFAULT_TEXT_SIZE);
-        editTextColor = DEFAULT_TEXT_COLOR;
-        editCursorColor = DEFAULT_CURSOR_COLOR;
-        editBackgroundColor = Color.TRANSPARENT;
+        // 搜索图标：默认 auto（输入为空隐藏，输入非空显示）
+        searchWidth = dp(22);
+        searchHeight = dp(22);
+        searchVisibility = VISIBILITY_AUTO;
+        searchAutoHide = false;
+        searchMarginStart = dp(4);
+        searchMarginEnd = dp(12);
+        searchColor = Color.parseColor("#1976D2");
 
-        searchWidth = spToPx(DEFAULT_SEARCH_SIZE);
-        searchHeight = spToPx(DEFAULT_SEARCH_SIZE);
-        searchVisibility = 1; // invisible
-        searchMarginStart = spToPx(DEFAULT_SEARCH_MARGIN_HORIZONTAL);
-        searchMarginEnd = spToPx(DEFAULT_SEARCH_MARGIN_HORIZONTAL);
-        searchColor = DEFAULT_SEARCH_COLOR;
+        // 内边距
+        paddingLeft = dp(4);
+        paddingTop = dp(10);
+        paddingRight = dp(4);
+        paddingBottom = dp(10);
+
+        // 搜索历史弹窗
+        historyEnabled = true;
+        historyMaxCount = 10;
+        historyPopupBgColor = Color.WHITE;
+        historyPopupCornerRadius = dp(8);
+        historyPopupElevation = dp(6);
+        historyPopupPadding = 0;
+        historyItemTextSize = sp(14);
+        historyItemTextColor = Color.parseColor("#333333");
+        historyDividerColor = Color.parseColor("#EEEEEE");
+        historyDividerHeight = dp(0.5f);
+        historyClearTextColor = Color.parseColor("#999999");
+        historyClearTextSize = sp(13);
     }
 
-    /**
-     * 应用所有样式到视图
-     */
-    private void applyStyles() {
-        // 设置搜索框背景
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setCornerRadius(cornerRadius);
-        drawable.setStroke((int) borderWidth, borderColor);
-        drawable.setColor(backgroundColor);
-        mainLayout.setBackground(drawable);
+    private void parseAttrs(Context context, AttributeSet attrs) {
+        TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.SearchBar);
 
-        // 设置mainLayout的内边距
-        applyMainLayoutPadding();
+        // 搜索框整体
+        cornerRadius = a.getDimension(R.styleable.SearchBar_sb_cornerRadius, cornerRadius);
+        borderWidth = a.getDimension(R.styleable.SearchBar_sb_borderWidth, borderWidth);
+        borderColor = a.getColor(R.styleable.SearchBar_sb_borderColor, borderColor);
+        backgroundColor = a.getColor(R.styleable.SearchBar_sb_backgroundColor, backgroundColor);
+        elevation = a.getDimension(R.styleable.SearchBar_sb_elevation, elevation);
 
-        // 设置Logo图片
-        LinearLayout.LayoutParams logoParams = (LinearLayout.LayoutParams) logoImage.getLayoutParams();
-        logoParams.width = (int) logoWidth;
-        logoParams.height = (int) logoHeight;
-        logoParams.setMargins((int) logoMarginStart, (int) logoMarginTop,
+        // Logo
+        logoWidth = a.getDimension(R.styleable.SearchBar_sb_logo_width, logoWidth);
+        logoHeight = a.getDimension(R.styleable.SearchBar_sb_logo_height, logoHeight);
+        logoVisibility = a.getInt(R.styleable.SearchBar_sb_logo_visibility, logoVisibility);
+        logoMarginStart = a.getDimension(R.styleable.SearchBar_sb_logo_marginStart, logoMarginStart);
+        logoMarginTop = a.getDimension(R.styleable.SearchBar_sb_logo_marginTop, logoMarginTop);
+        logoMarginEnd = a.getDimension(R.styleable.SearchBar_sb_logo_marginEnd, logoMarginEnd);
+        logoMarginBottom = a.getDimension(R.styleable.SearchBar_sb_logo_marginBottom, logoMarginBottom);
+        logoColor = a.getColor(R.styleable.SearchBar_sb_logo_color, logoColor);
+
+        // 输入框
+        editMarginStart = a.getDimension(R.styleable.SearchBar_sb_edit_marginStart, editMarginStart);
+        editMarginEnd = a.getDimension(R.styleable.SearchBar_sb_edit_marginEnd, editMarginEnd);
+        hint = a.getString(R.styleable.SearchBar_sb_edit_hint);
+        if (hint == null) hint = "请输入搜索内容";
+        hintColor = a.getColor(R.styleable.SearchBar_sb_edit_hintColor, hintColor);
+        editTextSize = a.getDimension(R.styleable.SearchBar_sb_edit_textSize, editTextSize);
+        editTextColor = a.getColor(R.styleable.SearchBar_sb_edit_textColor, editTextColor);
+        editCursorColor = a.getColor(R.styleable.SearchBar_sb_edit_cursorColor, editCursorColor);
+
+        // 搜索图标
+        searchWidth = a.getDimension(R.styleable.SearchBar_sb_search_width, searchWidth);
+        searchHeight = a.getDimension(R.styleable.SearchBar_sb_search_height, searchHeight);
+        searchVisibility = a.getInt(R.styleable.SearchBar_sb_search_visibility, searchVisibility);
+        // 防御：XML 非法值时回落 auto
+        if (searchVisibility < 0 || searchVisibility > VISIBILITY_AUTO) {
+            searchVisibility = VISIBILITY_AUTO;
+        }
+        searchAutoHide = a.getBoolean(R.styleable.SearchBar_sb_search_autoHide, searchAutoHide);
+        searchMarginStart = a.getDimension(R.styleable.SearchBar_sb_search_marginStart, searchMarginStart);
+        searchMarginEnd = a.getDimension(R.styleable.SearchBar_sb_search_marginEnd, searchMarginEnd);
+        searchColor = a.getColor(R.styleable.SearchBar_sb_search_color, searchColor);
+
+        // 内边距（统一值优先）
+        if (a.hasValue(R.styleable.SearchBar_sb_padding)) {
+            float p = a.getDimension(R.styleable.SearchBar_sb_padding, dp(4));
+            paddingLeft = paddingTop = paddingRight = paddingBottom = p;
+        } else {
+            paddingLeft = a.getDimension(R.styleable.SearchBar_sb_paddingLeft, paddingLeft);
+            paddingTop = a.getDimension(R.styleable.SearchBar_sb_paddingTop, paddingTop);
+            paddingRight = a.getDimension(R.styleable.SearchBar_sb_paddingRight, paddingRight);
+            paddingBottom = a.getDimension(R.styleable.SearchBar_sb_paddingBottom, paddingBottom);
+        }
+
+        // 搜索历史弹窗
+        historyEnabled = a.getBoolean(R.styleable.SearchBar_sb_history_enabled, historyEnabled);
+        historyMaxCount = a.getInt(R.styleable.SearchBar_sb_history_maxCount, historyMaxCount);
+        historyPopupBgColor = a.getColor(R.styleable.SearchBar_sb_history_popupBackgroundColor, historyPopupBgColor);
+        historyPopupCornerRadius = a.getDimension(R.styleable.SearchBar_sb_history_popupCornerRadius, historyPopupCornerRadius);
+        historyPopupElevation = a.getDimension(R.styleable.SearchBar_sb_history_popupElevation, historyPopupElevation);
+        historyPopupPadding = a.getDimension(R.styleable.SearchBar_sb_history_popupPadding, historyPopupPadding);
+        historyItemTextSize = a.getDimension(R.styleable.SearchBar_sb_history_itemTextSize, historyItemTextSize);
+        historyItemTextColor = a.getColor(R.styleable.SearchBar_sb_history_itemTextColor, historyItemTextColor);
+        historyDividerColor = a.getColor(R.styleable.SearchBar_sb_history_dividerColor, historyDividerColor);
+        historyDividerHeight = a.getDimension(R.styleable.SearchBar_sb_history_dividerHeight, historyDividerHeight);
+        historyClearTextColor = a.getColor(R.styleable.SearchBar_sb_history_clearTextColor, historyClearTextColor);
+        historyClearTextSize = a.getDimension(R.styleable.SearchBar_sb_history_clearTextSize, historyClearTextSize);
+
+        a.recycle();
+    }
+
+    // ============================================================
+    // 样式应用
+    // ============================================================
+
+    private void applySearchBarStyle() {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(cornerRadius);
+        bg.setStroke((int) borderWidth, borderColor);
+        bg.setColor(backgroundColor);
+        container.setBackground(bg);
+        container.setElevation(elevation);
+        container.setPadding(
+                (int) paddingLeft, (int) paddingTop,
+                (int) paddingRight, (int) paddingBottom);
+
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) logoImage.getLayoutParams();
+        lp.width = (int) logoWidth;
+        lp.height = (int) logoHeight;
+        lp.setMargins(
+                (int) logoMarginStart, (int) logoMarginTop,
                 (int) logoMarginEnd, (int) logoMarginBottom);
-        logoImage.setLayoutParams(logoParams);
+        logoImage.setLayoutParams(lp);
         logoImage.setVisibility(logoVisibility);
-        logoImage.setColorFilter(logoColor);
+        logoImage.setColorFilter(logoColor, PorterDuff.Mode.SRC_IN);
 
-        // 设置EditText
-        LinearLayout.LayoutParams editParams = (LinearLayout.LayoutParams) editText.getLayoutParams();
-        editParams.setMargins((int) editMarginLeft, 0, (int) editMarginRight, 0);
-        editText.setLayoutParams(editParams);
+        LinearLayout.LayoutParams editLp = (LinearLayout.LayoutParams) editText.getLayoutParams();
+        editLp.setMargins((int) editMarginStart, 0, (int) editMarginEnd, 0);
+        editText.setLayoutParams(editLp);
+    }
 
+    private void applyEditTextStyle() {
         editText.setHint(hint);
         editText.setHintTextColor(hintColor);
         editText.setTextSize(TypedValue.COMPLEX_UNIT_PX, editTextSize);
         editText.setTextColor(editTextColor);
-        editText.setCursorVisible(true);
+        setCursorColorInternal(editCursorColor);
+    }
 
-        // 设置光标颜色（通过反射）
-        try {
-            java.lang.reflect.Field field = TextView.class.getDeclaredField("mCursorDrawableRes");
-            field.setAccessible(true);
-            int cursorDrawableResId = field.getInt(editText);
-
-            if (cursorDrawableResId != 0) {
-                GradientDrawable cursorDrawable = (GradientDrawable)
-                        ContextCompat.getDrawable(getContext(), cursorDrawableResId);
-                if (cursorDrawable != null) {
-                    cursorDrawable.setColor(editCursorColor);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        if (editBackgroundColor != Color.TRANSPARENT) {
-            editText.setBackgroundColor(editBackgroundColor);
-        }
-
-        // 设置搜索图片
-        LinearLayout.LayoutParams searchParams = (LinearLayout.LayoutParams) searchImage.getLayoutParams();
-        searchParams.width = (int) searchWidth;
-        searchParams.height = (int) searchHeight;
-        searchParams.setMargins((int) searchMarginStart, 0, (int) searchMarginEnd, 0);
-        searchImage.setLayoutParams(searchParams);
-        searchImage.setVisibility(searchVisibility);
-        searchImage.setColorFilter(searchColor);
+    private void applyIconStyle() {
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) searchIcon.getLayoutParams();
+        lp.width = (int) searchWidth;
+        lp.height = (int) searchHeight;
+        lp.setMargins((int) searchMarginStart, 0, (int) searchMarginEnd, 0);
+        searchIcon.setLayoutParams(lp);
+        searchIcon.setColorFilter(searchColor, PorterDuff.Mode.SRC_IN);
+        // 不再直接 setVisibility(searchVisibility)，统一走状态计算
+        updateSearchIconVisibility();
     }
 
     /**
-     * 设置事件监听器
+     * 根据当前配置和输入内容，计算并应用搜索图标的实际可见性。
+     *
+     * <p>规则：</p>
+     * <ul>
+     *     <li>配置为 {@link View#GONE}：始终 GONE；</li>
+     *     <li>配置为 {@link #VISIBILITY_AUTO} 或 {@code searchAutoHide=true}：
+     *         输入非空 → VISIBLE，输入为空 → INVISIBLE；</li>
+     *     <li>配置为 {@link View#VISIBLE} / {@link View#INVISIBLE} 且未开启 autoHide：
+     *         始终按配置显示。</li>
+     * </ul>
      */
-    private void setupListeners() {
-        // EditText文本变化监听
-        editText.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+    private void updateSearchIconVisibility() {
+        if (searchIcon == null || editText == null) return;
 
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+        if (searchVisibility == View.GONE) {
+            searchIcon.setVisibility(View.GONE);
+            return;
+        }
+
+        boolean autoMode = (searchVisibility == VISIBILITY_AUTO) || searchAutoHide;
+        if (autoMode) {
+            boolean hasText = editText.getText() != null
+                    && editText.getText().length() > 0;
+            searchIcon.setVisibility(hasText ? View.VISIBLE : View.INVISIBLE);
+        } else {
+            searchIcon.setVisibility(searchVisibility);
+        }
+    }
+
+    /**
+     * 设置光标颜色。
+     *
+     * <p>API 29+：使用官方 {@code setTextCursorDrawable(Drawable)}，传入自定义
+     * {@code R.drawable.sb_cursor}，先 {@code mutate()} 再 {@code setColorFilter}。</p>
+     *
+     * <p>低于 29：反射 {@code mCursorDrawableRes} 指向同一个 sb_cursor，
+     * 颜色固定为 drawable 中定义的颜色。</p>
+     */
+    private void setCursorColorInternal(@ColorInt int color) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                Drawable cursor = ContextCompat.getDrawable(getContext(), R.drawable.sb_cursor);
+                if (cursor == null) return;
+                Drawable mutated = cursor.mutate();
+                mutated.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+                editText.setTextCursorDrawable(mutated);
+            } catch (Exception ignored) {
+            }
+        } else {
+            try {
+                Field f = TextView.class.getDeclaredField("mCursorDrawableRes");
+                f.setAccessible(true);
+                f.set(editText, R.drawable.sb_cursor);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    // ============================================================
+    // 监听
+    // ============================================================
+
+    private void setupListeners() {
+        editText.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
 
             @Override
             public void afterTextChanged(Editable s) {
-                // 输入文本时显示/隐藏搜索图标
+                if (isSettingText) return;
+
+                // 统一计算图标可见性：不再判断 searchVisibility == VISIBLE，
+                // auto 模式下无论配置是 VISIBLE 还是 INVISIBLE，都按输入内容切换。
+                updateSearchIconVisibility();
+
                 if (s.length() > 0) {
-                    searchImage.setVisibility(View.VISIBLE);
-                } else {
-                    searchImage.setVisibility(View.INVISIBLE);
+                    dismissHistory();
+                } else if (editText.hasFocus()) {
+                    showHistory();
                 }
             }
         });
 
-        // 搜索图片点击监听
-        searchImage.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                performSearch();
-            }
-        });
+        searchIcon.setOnClickListener(v -> performSearch());
 
-        // EditText键盘搜索监听
         editText.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
-                    actionId == EditorInfo.IME_ACTION_DONE ||
-                    (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER &&
-                            event.getAction() == KeyEvent.ACTION_DOWN)) {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || actionId == EditorInfo.IME_ACTION_DONE
+                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                    && event.getAction() == KeyEvent.ACTION_DOWN)) {
                 performSearch();
                 return true;
             }
             return false;
         });
+
+        container.setOnClickListener(v -> {
+            editText.requestFocus();
+            showKeyboard();
+            showHistory();
+        });
+
+        editText.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                if (editText.getText().length() == 0) {
+                    showHistory();
+                }
+            } else {
+                postDelayed(() -> {
+                    if (!editText.hasFocus() && !isPopupShowing()) {
+                        dismissHistory();
+                    }
+                }, 150);
+            }
+        });
     }
 
-    /**
-     * 执行搜索操作
-     */
     private void performSearch() {
         String keyword = editText.getText().toString().trim();
-        if (!keyword.isEmpty()) {
-            // 隐藏软键盘
-            InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-            imm.hideSoftInputFromWindow(editText.getWindowToken(), 0);
+        if (keyword.isEmpty()) return;
 
-            // 触发搜索回调
-            if (onSearchListener != null) {
-                onSearchListener.onSearch(keyword);
+        if (onSearchListener != null) {
+            onSearchListener.onSearch(keyword);
+        }
+
+        if (historyEnabled && historyManager != null) {
+            historyManager.add(keyword);
+        }
+
+        hideKeyboard();
+        dismissHistory();
+
+        if (clearTextAfterSearch) {
+            setTextSilently("");
+        }
+    }
+
+    // ============================================================
+    // 搜索历史
+    // ============================================================
+
+    private void initHistory() {
+        if (!historyEnabled) return;
+        historyManager = new SearchHistoryManager(getContext(), historyMaxCount);
+    }
+
+    private void ensureHistoryPopup() {
+        if (historyPopup != null) return;
+
+        historyRoot = LayoutInflater.from(getContext())
+                .inflate(R.layout.layout_search_history_popup, null, false);
+        historyList = historyRoot.findViewById(R.id.sb_history_list);
+        historyDivider = historyRoot.findViewById(R.id.sb_history_divider);
+        historyClear = historyRoot.findViewById(R.id.sb_history_clear);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(historyPopupCornerRadius);
+        bg.setColor(historyPopupBgColor);
+        historyRoot.setBackground(bg);
+
+        int popupPadding = (int) historyPopupPadding;
+        historyRoot.setPadding(popupPadding, popupPadding, popupPadding, popupPadding);
+
+        historyDivider.setBackgroundColor(historyDividerColor);
+        ViewGroup.LayoutParams dividerLp = historyDivider.getLayoutParams();
+        dividerLp.height = Math.max(1, (int) historyDividerHeight);
+        historyDivider.setLayoutParams(dividerLp);
+
+        historyClear.setTextColor(historyClearTextColor);
+        historyClear.setTextSize(TypedValue.COMPLEX_UNIT_PX, historyClearTextSize);
+        historyClear.setOnClickListener(v -> {
+            if (historyManager != null) {
+                historyManager.clear();
             }
+            historyItems.clear();
+            notifyHistoryChanged();
+            dismissHistory();
+        });
 
-            // 清空文本
-            editText.setText("");
-        }
-    }
-
-    // ============ 辅助方法 ============
-
-    /**
-     * 从TypedArray获取颜色值
-     * @param typedArray 属性数组
-     * @param index 属性索引
-     * @param defaultColor 默认颜色
-     * @return 颜色值
-     */
-    private int getColorFromTypedArray(TypedArray typedArray, int index, int defaultColor) {
-        if (typedArray.hasValue(index)) {
-            try {
-                return typedArray.getColor(index, defaultColor);
-            } catch (Exception e) {
-                int resourceId = typedArray.getResourceId(index, 0);
-                if (resourceId != 0) {
-                    try {
-                        return ContextCompat.getColor(getContext(), resourceId);
-                    } catch (Exception e2) {
-                        return defaultColor;
-                    }
-                }
+        historyAdapter = new ArrayAdapter<String>(getContext(),
+                android.R.layout.simple_list_item_1, historyItems) {
+            @NonNull
+            @Override
+            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                TextView tv = (TextView) super.getView(position, convertView, parent);
+                tv.setTextColor(historyItemTextColor);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, historyItemTextSize);
+                tv.setPadding((int) dp(16), (int) dp(12), (int) dp(16), (int) dp(12));
+                return tv;
             }
-        }
-        return defaultColor;
-    }
-
-    /**
-     * 将sp值转换为px值
-     * @param sp sp值
-     * @return px值
-     */
-    private float spToPx(float sp) {
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp,
-                getResources().getDisplayMetrics());
-    }
-
-    /**
-     * 将px值转换为sp值
-     * @param px px值
-     * @return sp值
-     */
-    private float pxToSp(float px) {
-        return px / getResources().getDisplayMetrics().scaledDensity;
-    }
-
-    /**
-     * 应用mainLayout的内边距
-     */
-    private void applyMainLayoutPadding() {
-        mainLayout.setPadding(
-                (int) mainLayoutPaddingLeft,
-                (int) mainLayoutPaddingTop,
-                (int) mainLayoutPaddingRight,
-                (int) mainLayoutPaddingBottom
-        );
-    }
-
-    // ============ 公共方法 ============
-
-    // ============ 1. 搜索框相关方法 ============
-
-    /**
-     * 设置搜索框圆角大小
-     * @param radiusSp 圆角半径（单位：sp）
-     */
-    public void setCornerRadius(float radiusSp) {
-        this.cornerRadius = spToPx(radiusSp);
-        applyBorderStyle();
-    }
-
-    /**
-     * 获取搜索框圆角大小
-     * @return 圆角半径（单位：sp）
-     */
-    public float getCornerRadius() {
-        return pxToSp(cornerRadius);
-    }
-
-    /**
-     * 设置搜索框边框颜色
-     * @param color 颜色值
-     */
-    public void setBorderColor(@ColorInt int color) {
-        this.borderColor = color;
-        applyBorderStyle();
-    }
-
-    /**
-     * 通过资源ID设置搜索框边框颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setBorderColorResource(@ColorRes int colorRes) {
-        this.borderColor = ContextCompat.getColor(getContext(), colorRes);
-        applyBorderStyle();
-    }
-
-    /**
-     * 设置搜索框边框宽度
-     * @param widthSp 边框宽度（单位：sp）
-     */
-    public void setBorderWidth(float widthSp) {
-        this.borderWidth = spToPx(widthSp);
-        applyBorderStyle();
-    }
-
-    /**
-     * 获取搜索框边框宽度
-     * @return 边框宽度（单位：sp）
-     */
-    public float getBorderWidth() {
-        return pxToSp(borderWidth);
-    }
-
-    /**
-     * 设置搜索框背景颜色
-     * @param color 背景颜色
-     */
-    public void setSearchBarBackgroundColor(@ColorInt int color) {
-        this.backgroundColor = color;
-        applyBorderStyle();
-    }
-
-    /**
-     * 通过资源ID设置搜索框背景颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setSearchBarBackgroundColorResource(@ColorRes int colorRes) {
-        this.backgroundColor = ContextCompat.getColor(getContext(), colorRes);
-        applyBorderStyle();
-    }
-
-    /**
-     * 应用边框样式到搜索框
-     */
-    private void applyBorderStyle() {
-        GradientDrawable drawable = (GradientDrawable) mainLayout.getBackground();
-        if (drawable == null) {
-            drawable = new GradientDrawable();
-        }
-        drawable.setCornerRadius(cornerRadius);
-        drawable.setStroke((int) borderWidth, borderColor);
-        drawable.setColor(backgroundColor);
-        mainLayout.setBackground(drawable);
-    }
-
-    // ============ 2. mainLayout内边距方法 ============
-
-    /**
-     * 设置mainLayout四个边的内边距
-     * @param paddingSp 内边距值（单位：sp）
-     */
-    public void setMainLayoutPadding(float paddingSp) {
-        float paddingPx = spToPx(paddingSp);
-        mainLayoutPaddingLeft = paddingPx;
-        mainLayoutPaddingTop = paddingPx;
-        mainLayoutPaddingRight = paddingPx;
-        mainLayoutPaddingBottom = paddingPx;
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 分别设置mainLayout四个边的内边距
-     * @param leftSp 左内边距（单位：sp）
-     * @param topSp 上内边距（单位：sp）
-     * @param rightSp 右内边距（单位：sp）
-     * @param bottomSp 下内边距（单位：sp）
-     */
-    public void setMainLayoutPadding(float leftSp, float topSp, float rightSp, float bottomSp) {
-        mainLayoutPaddingLeft = spToPx(leftSp);
-        mainLayoutPaddingTop = spToPx(topSp);
-        mainLayoutPaddingRight = spToPx(rightSp);
-        mainLayoutPaddingBottom = spToPx(bottomSp);
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 设置mainLayout左内边距
-     * @param leftSp 左内边距（单位：sp）
-     */
-    public void setMainLayoutPaddingLeft(float leftSp) {
-        mainLayoutPaddingLeft = spToPx(leftSp);
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 设置mainLayout上内边距
-     * @param topSp 上内边距（单位：sp）
-     */
-    public void setMainLayoutPaddingTop(float topSp) {
-        mainLayoutPaddingTop = spToPx(topSp);
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 设置mainLayout右内边距
-     * @param rightSp 右内边距（单位：sp）
-     */
-    public void setMainLayoutPaddingRight(float rightSp) {
-        mainLayoutPaddingRight = spToPx(rightSp);
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 设置mainLayout下内边距
-     * @param bottomSp 下内边距（单位：sp）
-     */
-    public void setMainLayoutPaddingBottom(float bottomSp) {
-        mainLayoutPaddingBottom = spToPx(bottomSp);
-        applyMainLayoutPadding();
-    }
-
-    /**
-     * 获取mainLayout的内边距
-     * @return 如果四个边相等返回统一值，否则返回左内边距（单位：sp）
-     */
-    public float getMainLayoutPadding() {
-        if (mainLayoutPaddingLeft == mainLayoutPaddingTop &&
-                mainLayoutPaddingTop == mainLayoutPaddingRight &&
-                mainLayoutPaddingRight == mainLayoutPaddingBottom) {
-            return pxToSp(mainLayoutPaddingLeft);
-        }
-        return pxToSp(mainLayoutPaddingLeft);
-    }
-
-    /**
-     * 获取mainLayout各个边的内边距
-     * @return float数组[左, 上, 右, 下]（单位：sp）
-     */
-    public float[] getMainLayoutPaddings() {
-        return new float[] {
-                pxToSp(mainLayoutPaddingLeft),
-                pxToSp(mainLayoutPaddingTop),
-                pxToSp(mainLayoutPaddingRight),
-                pxToSp(mainLayoutPaddingBottom)
         };
+        historyList.setAdapter(historyAdapter);
+
+        historyList.setOnItemClickListener((parent, view, position, id) -> {
+            String keyword = historyItems.get(position);
+            setTextSilently(keyword);
+            editText.setSelection(keyword.length());
+            dismissHistory();
+            performSearch();
+        });
+
+        historyPopup = new PopupWindow(historyRoot,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                true);
+        historyPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        historyPopup.setOutsideTouchable(true);
+        historyPopup.setElevation(historyPopupElevation);
+        historyPopup.setFocusable(true);
     }
 
-    // ============ 3. Logo图片相关方法 ============
+    public void showHistory() {
+        if (!historyEnabled || historyManager == null) return;
+        if (editText.getText().length() > 0) return;
 
-    /**
-     * 设置Logo图片尺寸
-     * @param widthSp Logo宽度（单位：sp）
-     * @param heightSp Logo高度（单位：sp）
-     */
-    public void setLogoSize(float widthSp, float heightSp) {
-        this.logoWidth = spToPx(widthSp);
-        this.logoHeight = spToPx(heightSp);
-        applyLogoStyle();
+        List<String> history = historyManager.load();
+        if (history.isEmpty()) {
+            dismissHistory();
+            return;
+        }
+
+        historyItems.clear();
+        historyItems.addAll(history);
+        notifyHistoryChanged();
+
+        ensureHistoryPopup();
+        if (historyPopup.isShowing()) return;
+
+        historyPopup.setWidth(container.getWidth());
+        historyPopup.showAsDropDown(container, 0, (int) dp(4), Gravity.START);
     }
 
-    /**
-     * 设置Logo图片可见性
-     * @param visibility 可见性（View.VISIBLE, View.INVISIBLE, View.GONE）
-     */
-    public void setLogoVisibility(int visibility) {
-        this.logoVisibility = visibility;
-        logoImage.setVisibility(visibility);
+    public void dismissHistory() {
+        if (historyPopup != null && historyPopup.isShowing()) {
+            historyPopup.dismiss();
+        }
     }
 
-    /**
-     * 设置Logo图片外边距
-     * @param startSp 左边距（单位：sp）
-     * @param topSp 上边距（单位：sp）
-     * @param endSp 右边距（单位：sp）
-     * @param bottomSp 下边距（单位：sp）
-     */
-    public void setLogoMargin(float startSp, float topSp, float endSp, float bottomSp) {
-        this.logoMarginStart = spToPx(startSp);
-        this.logoMarginTop = spToPx(topSp);
-        this.logoMarginEnd = spToPx(endSp);
-        this.logoMarginBottom = spToPx(bottomSp);
-        applyLogoStyle();
+    private boolean isPopupShowing() {
+        return historyPopup != null && historyPopup.isShowing();
     }
 
-    /**
-     * 设置Logo图片颜色
-     * @param color Logo颜色
-     */
-    public void setLogoColor(@ColorInt int color) {
-        this.logoColor = color;
-        logoImage.setColorFilter(color);
-    }
-
-    /**
-     * 通过资源ID设置Logo图片颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setLogoColorResource(@ColorRes int colorRes) {
-        this.logoColor = ContextCompat.getColor(getContext(), colorRes);
-        logoImage.setColorFilter(logoColor);
-    }
-
-    /**
-     * 应用Logo样式
-     */
-    private void applyLogoStyle() {
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) logoImage.getLayoutParams();
-        params.width = (int) logoWidth;
-        params.height = (int) logoHeight;
-        params.setMargins((int) logoMarginStart, (int) logoMarginTop,
-                (int) logoMarginEnd, (int) logoMarginBottom);
-        logoImage.setLayoutParams(params);
-    }
-
-    // ============ 4. EditText相关方法 ============
-
-    /**
-     * 设置EditText水平外边距
-     * @param leftSp 左外边距（单位：sp）
-     * @param rightSp 右外边距（单位：sp）
-     */
-    public void setEditMarginHorizontal(float leftSp, float rightSp) {
-        this.editMarginLeft = spToPx(leftSp);
-        this.editMarginRight = spToPx(rightSp);
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) editText.getLayoutParams();
-        params.setMargins((int) editMarginLeft, 0, (int) editMarginRight, 0);
-        editText.setLayoutParams(params);
+    private void notifyHistoryChanged() {
+        if (historyAdapter != null) {
+            historyAdapter.notifyDataSetChanged();
+        }
+        if (historyClear != null) {
+            historyClear.setVisibility(historyItems.isEmpty() ? GONE : VISIBLE);
+        }
     }
 
     /**
-     * 设置提示文字
-     * @param hint 提示文字
+     * 代码回填文本，不触发 TextWatcher 的弹窗逻辑。
+     * 结束后手动刷新搜索图标可见性，保证 auto 模式下状态正确。
      */
+    private void setTextSilently(String text) {
+        isSettingText = true;
+        editText.setText(text);
+        editText.setSelection(text.length());
+        isSettingText = false;
+        updateSearchIconVisibility();
+    }
+
+    // ============================================================
+    // 公开 API
+    // ============================================================
+
+    public void setOnSearchListener(OnSearchListener listener) {
+        this.onSearchListener = listener;
+    }
+
+    public void setClearTextAfterSearch(boolean clear) {
+        this.clearTextAfterSearch = clear;
+    }
+
+    public String getSearchText() {
+        return editText.getText().toString();
+    }
+
+    public void setSearchText(String text) {
+        setTextSilently(text);
+    }
+
+    public void clearSearchText() {
+        setTextSilently("");
+    }
+
+    public void showKeyboard() {
+        editText.requestFocus();
+        InputMethodManager imm = (InputMethodManager)
+                getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    public void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager)
+                getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(editText.getWindowToken(), 0);
+        }
+    }
+
+    public void clearHistory() {
+        if (historyManager != null) {
+            historyManager.clear();
+        }
+        historyItems.clear();
+        notifyHistoryChanged();
+        dismissHistory();
+    }
+
+    // ============================================================
+    // 样式 Setter
+    // ============================================================
+
+    public void setCornerRadius(float radiusDp) {
+        cornerRadius = dp(radiusDp);
+        applySearchBarStyle();
+    }
+
+    public void setBorderWidth(float widthDp) {
+        borderWidth = dp(widthDp);
+        applySearchBarStyle();
+    }
+
+    public void setBorderColor(@ColorInt int color) {
+        borderColor = color;
+        applySearchBarStyle();
+    }
+
+    public void setBorderColorResource(@ColorRes int res) {
+        setBorderColor(ContextCompat.getColor(getContext(), res));
+    }
+
+    public void setSearchBarBackgroundColor(@ColorInt int color) {
+        backgroundColor = color;
+        applySearchBarStyle();
+    }
+
     public void setHint(String hint) {
         this.hint = hint;
         editText.setHint(hint);
     }
 
-    /**
-     * 通过资源ID设置提示文字
-     * @param resId 字符串资源ID
-     */
-    public void setHint(int resId) {
-        this.hint = getResources().getString(resId);
-        editText.setHint(this.hint);
-    }
-
-    /**
-     * 设置提示文字颜色
-     * @param color 颜色值
-     */
     public void setHintColor(@ColorInt int color) {
-        this.hintColor = color;
+        hintColor = color;
         editText.setHintTextColor(color);
     }
 
-    /**
-     * 通过资源ID设置提示文字颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setHintColorResource(@ColorRes int colorRes) {
-        this.hintColor = ContextCompat.getColor(getContext(), colorRes);
-        editText.setHintTextColor(hintColor);
-    }
-
-    /**
-     * 设置输入文字大小
-     * @param sizeSp 文字大小（单位：sp）
-     */
-    public void setEditTextSize(float sizeSp) {
-        this.editTextSize = spToPx(sizeSp);
-        editText.setTextSize(TypedValue.COMPLEX_UNIT_PX, editTextSize);
-    }
-
-    /**
-     * 获取输入文字大小
-     * @return 文字大小（单位：sp）
-     */
-    public float getEditTextSize() {
-        return pxToSp(editTextSize);
-    }
-
-    /**
-     * 设置输入文字颜色
-     * @param color 颜色值
-     */
-    public void setEditTextColor(@ColorInt int color) {
-        this.editTextColor = color;
-        editText.setTextColor(color);
-    }
-
-    /**
-     * 通过资源ID设置输入文字颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setEditTextColorResource(@ColorRes int colorRes) {
-        this.editTextColor = ContextCompat.getColor(getContext(), colorRes);
-        editText.setTextColor(editTextColor);
-    }
-
-    /**
-     * 设置光标颜色
-     * @param color 光标颜色
-     * 注意：Android没有直接设置光标颜色的API，此方法保存颜色值但需要特殊处理
-     */
     public void setCursorColor(@ColorInt int color) {
-        this.editCursorColor = color;
-        // 这里需要特殊处理，Android没有直接设置光标颜色的API
+        editCursorColor = color;
+        setCursorColorInternal(color);
+    }
+
+    public void setSearchIconColor(@ColorInt int color) {
+        searchColor = color;
+        searchIcon.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+    }
+
+    public void setLogoColor(@ColorInt int color) {
+        logoColor = color;
+        logoImage.setColorFilter(color, PorterDuff.Mode.SRC_IN);
     }
 
     /**
-     * 通过资源ID设置光标颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setCursorColorResource(@ColorRes int colorRes) {
-        this.editCursorColor = ContextCompat.getColor(getContext(), colorRes);
-    }
-
-    /**
-     * 设置EditText背景色
-     * @param color 背景颜色
-     */
-    public void setEditBackgroundColor(@ColorInt int color) {
-        this.editBackgroundColor = color;
-        editText.setBackgroundColor(color);
-    }
-
-    /**
-     * 通过资源ID设置EditText背景色
-     * @param colorRes 颜色资源ID
-     */
-    public void setEditBackgroundColorResource(@ColorRes int colorRes) {
-        this.editBackgroundColor = ContextCompat.getColor(getContext(), colorRes);
-        editText.setBackgroundColor(editBackgroundColor);
-    }
-
-    // ============ 5. 搜索图标相关方法 ============
-
-    /**
-     * 设置搜索图标尺寸
-     * @param widthSp 图标宽度（单位：sp）
-     * @param heightSp 图标高度（单位：sp）
-     */
-    public void setSearchIconSize(float widthSp, float heightSp) {
-        this.searchWidth = spToPx(widthSp);
-        this.searchHeight = spToPx(heightSp);
-        applySearchIconStyle();
-    }
-
-    /**
-     * 设置搜索图标可见性
-     * @param visibility 可见性（View.VISIBLE, View.INVISIBLE, View.GONE）
+     * 设置搜索图标可见性模式。
+     *
+     * @param visibility {@link View#VISIBLE}、{@link View#INVISIBLE}、{@link View#GONE}
+     *                   或 {@link #VISIBILITY_AUTO}
      */
     public void setSearchIconVisibility(int visibility) {
-        this.searchVisibility = visibility;
-        searchImage.setVisibility(visibility);
+        searchVisibility = visibility;
+        updateSearchIconVisibility();
     }
 
     /**
-     * 设置搜索图标水平外边距
-     * @param startSp 左外边距（单位：sp）
-     * @param endSp 右外边距（单位：sp）
+     * 兼容旧 API：在 visible/invisible 基础上开启“输入为空时隐藏”。
+     * 推荐直接使用 {@link #setSearchIconVisibility(int)} + {@link #VISIBILITY_AUTO}。
      */
-    public void setSearchIconMarginHorizontal(float startSp, float endSp) {
-        this.searchMarginStart = spToPx(startSp);
-        this.searchMarginEnd = spToPx(endSp);
-        applySearchIconStyle();
+    public void setSearchAutoHide(boolean autoHide) {
+        searchAutoHide = autoHide;
+        updateSearchIconVisibility();
     }
 
-    /**
-     * 设置搜索图标颜色
-     * @param color 图标颜色
-     */
-    public void setSearchIconColor(@ColorInt int color) {
-        this.searchColor = color;
-        searchImage.setColorFilter(color);
+    public void setHistoryMaxCount(int count) {
+        historyMaxCount = Math.max(1, count);
+        if (historyManager != null) {
+            historyManager = new SearchHistoryManager(getContext(), historyMaxCount);
+        }
     }
 
-    /**
-     * 通过资源ID设置搜索图标颜色
-     * @param colorRes 颜色资源ID
-     */
-    public void setSearchIconColorResource(@ColorRes int colorRes) {
-        this.searchColor = ContextCompat.getColor(getContext(), colorRes);
-        searchImage.setColorFilter(searchColor);
+    public void setHistoryPopupBackgroundColor(@ColorInt int color) {
+        historyPopupBgColor = color;
+        if (historyRoot != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(historyPopupCornerRadius);
+            bg.setColor(color);
+            historyRoot.setBackground(bg);
+        }
     }
 
-    /**
-     * 应用搜索图标样式
-     */
-    private void applySearchIconStyle() {
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) searchImage.getLayoutParams();
-        params.width = (int) searchWidth;
-        params.height = (int) searchHeight;
-        params.setMargins((int) searchMarginStart, 0, (int) searchMarginEnd, 0);
-        searchImage.setLayoutParams(params);
+    public void setHistoryItemTextColor(@ColorInt int color) {
+        historyItemTextColor = color;
+        if (historyAdapter != null) {
+            historyAdapter.notifyDataSetChanged();
+        }
     }
 
-    // ============ 6. 功能性方法 ============
-
-    /**
-     * 设置搜索监听器
-     * @param listener 搜索监听器
-     */
-    public void setOnSearchListener(OnSearchListener listener) {
-        this.onSearchListener = listener;
+    public void setHistoryItemTextSize(float sizeSp) {
+        historyItemTextSize = sp(sizeSp);
+        if (historyAdapter != null) {
+            historyAdapter.notifyDataSetChanged();
+        }
     }
 
-    /**
-     * 获取当前搜索文本
-     * @return 搜索框中的文本
-     */
-    public String getSearchText() {
-        return editText.getText().toString();
+    // ============================================================
+    // 单位转换
+    // ============================================================
+
+    private float dp(float value) {
+        return TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
     }
 
-    /**
-     * 设置搜索文本
-     * @param text 要设置的文本
-     */
-    public void setSearchText(String text) {
-        editText.setText(text);
-    }
-
-    /**
-     * 清空搜索文本
-     */
-    public void clearSearchText() {
-        editText.setText("");
-    }
-
-    /**
-     * 显示搜索图标
-     */
-    public void showSearchIcon() {
-        searchImage.setVisibility(View.VISIBLE);
-    }
-
-    /**
-     * 隐藏搜索图标
-     */
-    public void hideSearchIcon() {
-        searchImage.setVisibility(View.INVISIBLE);
-    }
-
-    /**
-     * 显示软键盘
-     */
-    public void showKeyboard() {
-        editText.requestFocus();
-        InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-        imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT);
-    }
-
-    /**
-     * 隐藏软键盘
-     */
-    public void hideKeyboard() {
-        InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-        imm.hideSoftInputFromWindow(editText.getWindowToken(), 0);
+    private float sp(float value) {
+        return TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, value, getResources().getDisplayMetrics());
     }
 }

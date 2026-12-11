@@ -1,95 +1,302 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 搜索框样式 -->
-    <attr name="searchBar_cornerRadius" format="dimension"/>
-    <attr name="searchBar_borderWidth" format="dimension"/>
-    <attr name="searchBar_borderColor" format="color|reference"/>
-    <attr name="searchBar_backgroundColor" format="color|reference"/>
 
-    <!-- Logo图片设置 -->
-    <attr name="logo_width" format="dimension"/>
-    <attr name="logo_height" format="dimension"/>
-    <attr name="logo_visibility" format="enum">
+    <!-- ============================================================ -->
+    <!-- 一、搜索框整体外观                                            -->
+    <!-- ============================================================ -->
+
+    <!-- 搜索框圆角半径；建议 8dp ~ 16dp -->
+    <attr name="sb_cornerRadius" format="dimension"/>
+
+    <!-- 搜索框边框宽度；设为 0dp 表示无边框 -->
+    <attr name="sb_borderWidth" format="dimension"/>
+
+    <!-- 搜索框边框颜色；支持 @color 引用或 #AARRGGBB 直接写色值 -->
+    <attr name="sb_borderColor" format="color|reference"/>
+
+    <!-- 搜索框背景颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_backgroundColor" format="color|reference"/>
+
+    <!-- 搜索框阴影高度；API 21+ 生效，低于 21 无效 -->
+    <attr name="sb_elevation" format="dimension"/>
+
+    <!-- ============================================================ -->
+    <!-- 二、左侧 Logo 图标                                            -->
+    <!-- ============================================================ -->
+
+    <!-- Logo 宽度 -->
+    <attr name="sb_logo_width" format="dimension"/>
+
+    <!-- Logo 高度 -->
+    <attr name="sb_logo_height" format="dimension"/>
+
+    <!--
+        Logo 可见性：
+        visible   显示
+        invisible 占位隐藏（不可见但占布局空间）
+        gone      不占位隐藏
+    -->
+    <attr name="sb_logo_visibility" format="enum">
         <enum name="visible" value="0"/>
         <enum name="invisible" value="1"/>
         <enum name="gone" value="2"/>
     </attr>
-    <attr name="logo_marginStart" format="dimension"/>
-    <attr name="logo_marginTop" format="dimension"/>
-    <attr name="logo_marginEnd" format="dimension"/>
-    <attr name="logo_marginBottom" format="dimension"/>
-    <attr name="logo_color" format="color|reference"/>
 
-    <!-- EditText设置 -->
-    <attr name="edit_marginLeft" format="dimension"/>
-    <attr name="edit_marginRight" format="dimension"/>
-    <attr name="edit_hint" format="string|reference"/>
-    <attr name="edit_hintColor" format="color|reference"/>
-    <attr name="edit_textSize" format="dimension"/>
-    <attr name="edit_textColor" format="color|reference"/>
-    <attr name="edit_cursorColor" format="color|reference"/>
-    <attr name="edit_background" format="color|reference"/>
+    <!-- Logo 左外边距 -->
+    <attr name="sb_logo_marginStart" format="dimension"/>
 
-    <!-- 搜索图片设置 -->
-    <attr name="search_width" format="dimension"/>
-    <attr name="search_height" format="dimension"/>
-    <attr name="search_visibility" format="enum">
+    <!-- Logo 上外边距 -->
+    <attr name="sb_logo_marginTop" format="dimension"/>
+
+    <!-- Logo 右外边距 -->
+    <attr name="sb_logo_marginEnd" format="dimension"/>
+
+    <!-- Logo 下外边距 -->
+    <attr name="sb_logo_marginBottom" format="dimension"/>
+
+    <!-- Logo 着色；使用 SRC_IN 模式，适合单色矢量图标 -->
+    <attr name="sb_logo_color" format="color|reference"/>
+
+    <!-- ============================================================ -->
+    <!-- 三、输入框                                                    -->
+    <!-- ============================================================ -->
+
+    <!-- 输入框左外边距 -->
+    <attr name="sb_edit_marginStart" format="dimension"/>
+
+    <!-- 输入框右外边距 -->
+    <attr name="sb_edit_marginEnd" format="dimension"/>
+
+    <!-- 输入框提示文字；支持 @string 引用或直接写字符串 -->
+    <attr name="sb_edit_hint" format="string|reference"/>
+
+    <!-- 输入框提示文字颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_edit_hintColor" format="color|reference"/>
+
+    <!-- 输入框文字大小；单位 sp -->
+    <attr name="sb_edit_textSize" format="dimension"/>
+
+    <!-- 输入框文字颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_edit_textColor" format="color|reference"/>
+
+    <!--
+        输入框光标颜色。
+        API 29+ 动态生效；
+        API 29 以下受系统限制，颜色固定在 res/drawable/sb_cursor.xml 中。
+    -->
+    <attr name="sb_edit_cursorColor" format="color|reference"/>
+
+    <!-- ============================================================ -->
+    <!-- 四、搜索图标（确认按钮）                                      -->
+    <!-- ============================================================ -->
+
+    <!-- 搜索图标宽度 -->
+    <attr name="sb_search_width" format="dimension"/>
+
+    <!-- 搜索图标高度 -->
+    <attr name="sb_search_height" format="dimension"/>
+
+    <!--
+        搜索图标可见性：
+        visible   始终显示
+        invisible 始终占位隐藏
+        gone      始终不占位隐藏
+        auto      输入为空隐藏，输入非空显示（占位），默认值
+    -->
+    <attr name="sb_search_visibility" format="enum">
         <enum name="visible" value="0"/>
         <enum name="invisible" value="1"/>
         <enum name="gone" value="2"/>
+        <enum name="auto" value="3"/>
     </attr>
-    <attr name="search_marginStart" format="dimension"/>
-    <attr name="search_marginEnd" format="dimension"/>
-    <attr name="search_color" format="color|reference"/>
 
-    <!-- mainLayout的padding属性 -->
-    <attr name="mainLayout_padding" format="dimension"/>
-    <attr name="mainLayout_paddingLeft" format="dimension"/>
-    <attr name="mainLayout_paddingTop" format="dimension"/>
-    <attr name="mainLayout_paddingRight" format="dimension"/>
-    <attr name="mainLayout_paddingBottom" format="dimension"/>
+    <!--
+        兼容旧属性：在 visible / invisible 基础上叠加"输入为空时隐藏"。
+        推荐直接使用 sb_search_visibility="auto"，本属性仅为代码兼容保留。
+    -->
+    <attr name="sb_search_autoHide" format="boolean"/>
 
-    <!-- 声明样式 -->
+    <!-- 搜索图标左外边距 -->
+    <attr name="sb_search_marginStart" format="dimension"/>
+
+    <!-- 搜索图标右外边距 -->
+    <attr name="sb_search_marginEnd" format="dimension"/>
+
+    <!-- 搜索图标着色；使用 SRC_IN 模式 -->
+    <attr name="sb_search_color" format="color|reference"/>
+
+    <!-- ============================================================ -->
+    <!-- 五、搜索框内边距                                              -->
+    <!-- ============================================================ -->
+
+    <!--
+        统一内边距。
+        设置后会自动覆盖下面 sb_paddingLeft / Top / Right / Bottom 四个单独值。
+    -->
+    <attr name="sb_padding" format="dimension"/>
+
+    <!-- 左内边距；仅在未设置 sb_padding 时生效 -->
+    <attr name="sb_paddingLeft" format="dimension"/>
+
+    <!-- 上内边距；仅在未设置 sb_padding 时生效 -->
+    <attr name="sb_paddingTop" format="dimension"/>
+
+    <!-- 右内边距；仅在未设置 sb_padding 时生效 -->
+    <attr name="sb_paddingRight" format="dimension"/>
+
+    <!-- 下内边距；仅在未设置 sb_padding 时生效 -->
+    <attr name="sb_paddingBottom" format="dimension"/>
+
+    <!-- ============================================================ -->
+    <!-- 六、搜索历史弹窗                                              -->
+    <!-- ============================================================ -->
+
+    <!--
+        是否启用搜索历史功能。
+        true  启用（默认）：搜索后自动记录，点击输入框弹出历史
+        false 关闭：不记录、不弹窗，showHistory() 调用也无效
+    -->
+    <attr name="sb_history_enabled" format="boolean"/>
+
+    <!--
+        最多保留的历史条数，默认 10。
+        新词插入最前，重复词移到最前，超出上限丢弃最旧的一条。
+    -->
+    <attr name="sb_history_maxCount" format="integer"/>
+
+    <!-- 历史弹窗背景颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_history_popupBackgroundColor" format="color|reference"/>
+
+    <!-- 历史弹窗圆角半径 -->
+    <attr name="sb_history_popupCornerRadius" format="dimension"/>
+
+    <!-- 历史弹窗阴影高度；API 21+ 生效 -->
+    <attr name="sb_history_popupElevation" format="dimension"/>
+
+    <!-- 历史弹窗内边距；作用于弹窗根布局，四周统一 -->
+    <attr name="sb_history_popupPadding" format="dimension"/>
+
+    <!-- 历史条目文字大小；单位 sp -->
+    <attr name="sb_history_itemTextSize" format="dimension"/>
+
+    <!-- 历史条目文字颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_history_itemTextColor" format="color|reference"/>
+
+    <!-- 历史条目之间的分割线颜色；支持 @color 引用或 #AARRGGBB -->
+    <attr name="sb_history_dividerColor" format="color|reference"/>
+
+    <!-- 历史条目分割线高度；设为 0dp 可隐藏分割线 -->
+    <attr name="sb_history_dividerHeight" format="dimension"/>
+
+    <!-- 弹窗底部"清除搜索历史"文字颜色 -->
+    <attr name="sb_history_clearTextColor" format="color|reference"/>
+
+    <!-- 弹窗底部"清除搜索历史"文字大小；单位 sp -->
+    <attr name="sb_history_clearTextSize" format="dimension"/>
+
+    <!-- ============================================================ -->
+    <!-- declare-styleable：把上面所有属性聚合成一个可引用的 style     -->
+    <!-- ============================================================ -->
     <declare-styleable name="SearchBar">
-        <!-- 搜索框样式 -->
-        <attr name="searchBar_cornerRadius"/>
-        <attr name="searchBar_borderWidth"/>
-        <attr name="searchBar_borderColor"/>
-        <attr name="searchBar_backgroundColor"/>
 
-        <!-- Logo图片设置 -->
-        <attr name="logo_width"/>
-        <attr name="logo_height"/>
-        <attr name="logo_visibility"/>
-        <attr name="logo_marginStart"/>
-        <attr name="logo_marginTop"/>
-        <attr name="logo_marginEnd"/>
-        <attr name="logo_marginBottom"/>
-        <attr name="logo_color"/>
+        <!-- ===== 搜索框整体外观 ===== -->
+        <!-- 圆角半径 -->
+        <attr name="sb_cornerRadius"/>
+        <!-- 边框宽度 -->
+        <attr name="sb_borderWidth"/>
+        <!-- 边框颜色 -->
+        <attr name="sb_borderColor"/>
+        <!-- 背景色 -->
+        <attr name="sb_backgroundColor"/>
+        <!-- 阴影高度 -->
+        <attr name="sb_elevation"/>
 
-        <!-- EditText设置 -->
-        <attr name="edit_marginLeft"/>
-        <attr name="edit_marginRight"/>
-        <attr name="edit_hint"/>
-        <attr name="edit_hintColor"/>
-        <attr name="edit_textSize"/>
-        <attr name="edit_textColor"/>
-        <attr name="edit_cursorColor"/>
-        <attr name="edit_background"/>
+        <!-- ===== Logo 图标 ===== -->
+        <!-- Logo 宽度 -->
+        <attr name="sb_logo_width"/>
+        <!-- Logo 高度 -->
+        <attr name="sb_logo_height"/>
+        <!-- Logo 可见性 -->
+        <attr name="sb_logo_visibility"/>
+        <!-- Logo 左外边距 -->
+        <attr name="sb_logo_marginStart"/>
+        <!-- Logo 上外边距 -->
+        <attr name="sb_logo_marginTop"/>
+        <!-- Logo 右外边距 -->
+        <attr name="sb_logo_marginEnd"/>
+        <!-- Logo 下外边距 -->
+        <attr name="sb_logo_marginBottom"/>
+        <!-- Logo 着色 -->
+        <attr name="sb_logo_color"/>
 
-        <!-- 搜索图片设置 -->
-        <attr name="search_width"/>
-        <attr name="search_height"/>
-        <attr name="search_visibility"/>
-        <attr name="search_marginStart"/>
-        <attr name="search_marginEnd"/>
-        <attr name="search_color"/>
+        <!-- ===== 输入框 ===== -->
+        <!-- 输入框左外边距 -->
+        <attr name="sb_edit_marginStart"/>
+        <!-- 输入框右外边距 -->
+        <attr name="sb_edit_marginEnd"/>
+        <!-- 提示文字 -->
+        <attr name="sb_edit_hint"/>
+        <!-- 提示文字颜色 -->
+        <attr name="sb_edit_hintColor"/>
+        <!-- 输入文字大小 -->
+        <attr name="sb_edit_textSize"/>
+        <!-- 输入文字颜色 -->
+        <attr name="sb_edit_textColor"/>
+        <!-- 光标颜色 -->
+        <attr name="sb_edit_cursorColor"/>
 
-        <!-- 添加mainLayout的padding属性 -->
-        <attr name="mainLayout_padding"/>
-        <attr name="mainLayout_paddingLeft"/>
-        <attr name="mainLayout_paddingTop"/>
-        <attr name="mainLayout_paddingRight"/>
-        <attr name="mainLayout_paddingBottom"/>
+        <!-- ===== 搜索图标（确认按钮） ===== -->
+        <!-- 图标宽度 -->
+        <attr name="sb_search_width"/>
+        <!-- 图标高度 -->
+        <attr name="sb_search_height"/>
+        <!-- 图标可见性（visible / invisible / gone / auto） -->
+        <attr name="sb_search_visibility"/>
+        <!-- 兼容旧属性：输入为空时自动隐藏 -->
+        <attr name="sb_search_autoHide"/>
+        <!-- 图标左外边距 -->
+        <attr name="sb_search_marginStart"/>
+        <!-- 图标右外边距 -->
+        <attr name="sb_search_marginEnd"/>
+        <!-- 图标着色 -->
+        <attr name="sb_search_color"/>
+
+        <!-- ===== 搜索框内边距 ===== -->
+        <!-- 统一内边距 -->
+        <attr name="sb_padding"/>
+        <!-- 左内边距 -->
+        <attr name="sb_paddingLeft"/>
+        <!-- 上内边距 -->
+        <attr name="sb_paddingTop"/>
+        <!-- 右内边距 -->
+        <attr name="sb_paddingRight"/>
+        <!-- 下内边距 -->
+        <attr name="sb_paddingBottom"/>
+
+        <!-- ===== 搜索历史弹窗 ===== -->
+        <!-- 是否启用搜索历史 -->
+        <attr name="sb_history_enabled"/>
+        <!-- 最多保留历史条数 -->
+        <attr name="sb_history_maxCount"/>
+        <!-- 弹窗背景色 -->
+        <attr name="sb_history_popupBackgroundColor"/>
+        <!-- 弹窗圆角半径 -->
+        <attr name="sb_history_popupCornerRadius"/>
+        <!-- 弹窗阴影高度 -->
+        <attr name="sb_history_popupElevation"/>
+        <!-- 弹窗内边距 -->
+        <attr name="sb_history_popupPadding"/>
+        <!-- 历史条目文字大小 -->
+        <attr name="sb_history_itemTextSize"/>
+        <!-- 历史条目文字颜色 -->
+        <attr name="sb_history_itemTextColor"/>
+        <!-- 分割线颜色 -->
+        <attr name="sb_history_dividerColor"/>
+        <!-- 分割线高度 -->
+        <attr name="sb_history_dividerHeight"/>
+        <!-- "清除搜索历史"文字颜色 -->
+        <attr name="sb_history_clearTextColor"/>
+        <!-- "清除搜索历史"文字大小 -->
+        <attr name="sb_history_clearTextSize"/>
     </declare-styleable>
 </resources>

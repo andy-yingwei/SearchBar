@@ -1,4 +1,5 @@
 <resources>
-    <string name="logo_describe">Logo图标</string>
-    <string name="image_describe">搜索图标</string>
+    <string name="sb_logo_desc">Logo图标</string>
+    <string name="sb_search_desc">搜索图标</string>
+    <string name="sb_clear_history">清除搜索历史</string>
 </resources>

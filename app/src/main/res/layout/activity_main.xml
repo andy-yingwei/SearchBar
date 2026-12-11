@@ -6,73 +6,106 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <!-- 通过XML属性自定义SearchBar样式 -->
+    <!-- 被测控件 -->
     <com.example.searchbar.SearchBar
-        android:id="@+id/searchBar1"
+        android:id="@+id/searchBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        app:searchBar_cornerRadius="8sp"
-        app:searchBar_borderWidth="2sp"
-        app:searchBar_borderColor="@color/purple_500"
-        app:searchBar_backgroundColor="#FFFFFF"
-        app:logo_visibility="visible"
-        app:logo_width="24sp"
-        app:logo_height="24sp"
-        app:logo_color="@color/teal_700"
-        app:edit_hint="搜索商品或服务..."
-        app:edit_hintColor="#757575"
-        app:edit_textSize="16sp"
-        app:edit_textColor="#212121"
-        app:search_color="@color/purple_500"/>
+        app:sb_cornerRadius="12dp"
+        app:sb_borderWidth="1dp"
+        app:sb_borderColor="#E0E0E0"
+        app:sb_edit_hint="搜索商品、店铺"
+        app:sb_search_color="#1976D2" />
 
-    <!-- 第二个SearchBar使用更简洁的样式 -->
-    <com.example.searchbar.SearchBar
-        android:id="@+id/searchBar2"
+    <!-- 测试按钮区，可滚动 -->
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        app:searchBar_cornerRadius="4sp"
-        app:searchBar_borderWidth="1sp"
-        app:searchBar_borderColor="#E0E0E0"
-        app:searchBar_backgroundColor="#F5F5F5"
-        app:mainLayout_padding="0sp"
-        app:edit_hint="输入关键词搜索..."
-        app:edit_hintColor="#9E9E9E"
-        app:search_visibility="invisible"/>
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="16dp">
 
-    <!-- 第三个SearchBar，不显示Logo -->
-    <com.example.searchbar.SearchBar
-        android:id="@+id/searchBar3"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/btnSetText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="程序化设置文本" />
+
+            <Button
+                android:id="@+id/btnClearText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="清空输入框" />
+
+            <Button
+                android:id="@+id/btnShowHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="显示历史弹窗" />
+
+            <Button
+                android:id="@+id/btnClearHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="清空搜索历史" />
+
+            <Button
+                android:id="@+id/btnShowKeyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="显示键盘" />
+
+            <Button
+                android:id="@+id/btnHideKeyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="隐藏键盘" />
+
+            <Button
+                android:id="@+id/btnToggleClearAfterSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="切换：搜索后清空输入框（当前：关）" />
+
+            <Button
+                android:id="@+id/btnThemeBlue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="主题：蓝色" />
+
+            <Button
+                android:id="@+id/btnThemeGreen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="主题：绿色" />
+
+            <Button
+                android:id="@+id/btnThemeRed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="主题：红色" />
+
+            <Button
+                android:id="@+id/btnToggleHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="重置历史条数为 5" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 搜索回调与操作日志 -->
+    <TextView
+        android:id="@+id/tvLog"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        app:searchBar_cornerRadius="20sp"
-        app:searchBar_backgroundColor="#F0F0F0"
-        app:edit_hint="圆形搜索框..."
-        app:edit_marginLeft="16sp"
-        app:edit_marginRight="16sp" />
-
-    <Button
-        android:id="@+id/btnTestMethods"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="测试公共方法" />
-
-    <Button
-        android:id="@+id/btnClearAll"
-        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="清空所有" />
-
-    <TextView
-        android:id="@+id/tvSearchResult"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="搜索结果将显示在这里"
-        android:textSize="16sp" />
-
+        android:background="#F5F5F5"
+        android:padding="8dp"
+        android:text="等待操作..."
+        android:textColor="#333333"
+        android:textSize="13sp" />
 </LinearLayout>
