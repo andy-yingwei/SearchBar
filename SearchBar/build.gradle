@@ -28,7 +28,7 @@ android {
     publishing {
         singleVariant("release") {
             withSourcesJar()
-            withJavadocJar()
+            //withJavadocJar()
         }
     }
 }
@@ -40,6 +40,7 @@ dependencies {
     testImplementation libs.junit
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
+
 }
 afterEvaluate {
     publishing {
@@ -49,7 +50,7 @@ afterEvaluate {
 
                 groupId = 'com.github.andy-yingwei'
                 artifactId = 'SearchBar'
-                version = 'v2.0.1'
+                version = 'v2.0.2'
             }
         }
     }
